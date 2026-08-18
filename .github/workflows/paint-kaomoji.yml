@@ -44,6 +44,14 @@ jobs:
           print(f"value<<KAOMOJI\n{','.join(sliced)}\nKAOMOJI")
           PY
 
+      # ~4.4k commits leave ~13k loose objects, tripping gc.auto (6700). `git commit`
+      # then fires a detached `git gc --auto` that repacks while pack-objects is
+      # reading the store, killing the push with "fatal: unable to read <oid>".
+      - name: Disable git auto-gc for this job
+        run: |
+          git config --global gc.auto 0
+          git config --global gc.autoDetach false
+
       - uses: qte77/gha-contribution-ascii@v2
         with:
           BITMAP: ${{ steps.bm.outputs.value }}
