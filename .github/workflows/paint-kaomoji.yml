@@ -1,0 +1,53 @@
+name: Paint kaomoji
+
+# Writes ╰(*°▽°*)╯ across the contribution graph, repeating from 1970-01-04
+# up to the week of 2026-08-02. The bitmap in bitmap.txt is right-anchored on
+# 2026-08-02, so START_DATE only ever trims columns off the 1970 end.
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Start Sunday (YYYY-MM-DD). 1970-01-04 = the whole strip."
+        default: "1970-01-04"
+      intensity:
+        description: "Commits per green day"
+        default: "1"
+      dry_run:
+        description: "Preview only, push nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  paint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      # Slice the strip to START_DATE. Trimming from the left keeps the tiling
+      # phase intact, so the last column still lands on 2026-08-02.
+      - id: bm
+        env:
+          START: ${{ inputs.start_date }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime, os
+          rows = open("bitmap.txt").read().strip().split(",")
+          off = (datetime.date.fromisoformat(os.environ["START"])
+                 - datetime.date(1970, 1, 4)).days
+          assert off >= 0 and off % 7 == 0, "START must be a Sunday on/after 1970-01-04"
+          sliced = [r[off // 7:] for r in rows]
+          print(f"value<<KAOMOJI\n{','.join(sliced)}\nKAOMOJI")
+          PY
+
+      - uses: qte77/gha-contribution-ascii@v2
+        with:
+          BITMAP: ${{ steps.bm.outputs.value }}
+          START_DATE: ${{ inputs.start_date }}
+          INTENSITY: ${{ inputs.intensity }}
+          COMPENSATE: "false"   # 57 years of GraphQL, and max+1 could mean 200k+ commits
+          DRY_RUN: ${{ inputs.dry_run }}
